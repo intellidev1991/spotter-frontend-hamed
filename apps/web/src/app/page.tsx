@@ -1,23 +1,18 @@
 "use client";
 
-import { Skeleton } from "@spotter-frontend-hamed/ui/components/skeleton";
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 
-import CheckpointTable from "@/components/checkpoint-table";
-import HeatmapPanel from "@/components/heatmap-panel";
-import LoadRulesCard from "@/components/load-rules-card";
-import RecommendationCard from "@/components/recommendation-card";
-import RouteList from "@/components/route-list";
-import ScrollIndicator from "@/components/scroll-indicator";
-import TripForm from "@/components/trip-form";
+import TripSidebar from "@/components/dashboard/trip-sidebar";
+import WeatherMapPanel from "@/components/dashboard/weather-map-panel";
+import CheckpointTable from "@/components/routes/checkpoint-table";
 import {
 	useCorridorHeatmapQuery,
 	usePlanRoutesMutation,
 } from "@/lib/api/queries";
 import type { HeatmapInput, PlanInput } from "@/lib/api/types";
-import { formatLoad, localValueToIso, nextHourValue } from "@/lib/format";
+import { DEMO_DESTINATION, DEMO_ORIGIN } from "@/lib/demo-trip";
+import { localValueToIso, nextHourValue } from "@/lib/format";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
 	setActiveRequest,
@@ -31,26 +26,10 @@ import {
 	setIsPlaying,
 } from "@/lib/store/ui-slice";
 
-const RouteMap = dynamic(() => import("@/components/map/route-map"), {
-	ssr: false,
-	loading: () => (
-		<div className="text-muted-foreground flex h-full items-center justify-center text-xs">
-			Loading map…
-		</div>
-	),
-});
-
-const DEMO_ORIGIN = {
-	lat: 41.85003,
-	lon: -87.65005,
-	label: "Chicago, Illinois, United States",
-};
-const DEMO_DESTINATION = {
-	lat: 29.7604,
-	lon: -95.3698,
-	label: "Houston, Texas, United States",
-};
-
+/**
+ * Dashboard controller: owns the Redux/React Query wiring and composes the
+ * presentational pieces (sidebar, map + heatmap, checkpoint table).
+ */
 export default function Home() {
 	const dispatch = useAppDispatch();
 	const {
@@ -67,7 +46,6 @@ export default function Home() {
 	const planMutation = usePlanRoutesMutation();
 	const seededRef = useRef(false);
 	const autoPlannedRef = useRef(false);
-	const asideRef = useRef<HTMLElement | null>(null);
 
 	const plan = planMutation.data ?? null;
 
@@ -212,90 +190,29 @@ export default function Home() {
 
 	return (
 		<div className="flex min-h-0 flex-col overflow-y-auto lg:grid lg:h-full lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
-			<div className="relative flex min-h-0 flex-col max-lg:shrink-0">
-				<aside
-					ref={asideRef}
-					className="sidebar-scroll flex min-h-0 flex-col border-b p-3 max-lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0"
-				>
-					<div className="flex flex-col gap-3 [&>*]:shrink-0">
-						<TripForm onPlan={handlePlan} isPlanning={planMutation.isPending} />
-
-						{plan ? (
-							<>
-								<p className="text-muted-foreground text-xs">
-									{plan.request.origin.label ?? "Origin"} →{" "}
-									{plan.request.destination.label ?? "Destination"} ·{" "}
-									{formatLoad(plan.request.load_lbs)} · sampled every{" "}
-									{plan.request.sample_interval_miles} mi
-								</p>
-								<RouteList
-									routes={plan.routes}
-									selectedRouteId={selectedRoute?.id ?? null}
-									onSelect={handleSelectRoute}
-								/>
-								<RecommendationCard
-									recommendation={plan.recommendation}
-									recommendedRoute={recommendedRoute}
-									warnings={plan.warnings}
-								/>
-								<LoadRulesCard
-									loadRules={plan.load_rules}
-									route={selectedRoute}
-								/>
-								<p className="text-muted-foreground text-[10px] leading-relaxed">
-									{plan.attribution.routing} · {plan.attribution.weather}
-								</p>
-							</>
-						) : planMutation.isPending ? (
-							<div className="space-y-2">
-								<Skeleton className="h-24 w-full" />
-								<Skeleton className="h-24 w-full" />
-								<Skeleton className="h-16 w-full" />
-							</div>
-						) : (
-							<div className="text-muted-foreground space-y-1 border border-dashed p-3 text-xs">
-								<p className="text-foreground font-medium">No plan yet</p>
-								<p>
-									Enter a trip and press “Plan safest route” to compare three
-									options with checkpoint level weather risk.
-								</p>
-							</div>
-						)}
-
-						{planMutation.isError ? (
-							<p className="text-destructive text-xs">
-								{planMutation.error.message}
-							</p>
-						) : null}
-					</div>
-				</aside>
-				<ScrollIndicator targetRef={asideRef} className="max-lg:hidden" />
-			</div>
+			<TripSidebar
+				onPlan={handlePlan}
+				isPlanning={planMutation.isPending}
+				plan={plan}
+				selectedRoute={selectedRoute}
+				recommendedRoute={recommendedRoute}
+				onSelectRoute={handleSelectRoute}
+				errorMessage={planMutation.isError ? planMutation.error.message : null}
+			/>
 
 			<section className="flex min-h-0 flex-col max-lg:shrink-0 lg:grid lg:grid-rows-[minmax(0,1fr)_16rem] lg:overflow-hidden">
-				<div className="relative h-[65vh] min-h-[320px] shrink-0 lg:h-auto lg:min-h-0 lg:shrink">
-					<RouteMap
-						routes={plan?.routes ?? []}
-						selectedRouteId={selectedRoute?.id ?? null}
-						onSelectRoute={handleSelectRoute}
-						heatmap={heatmap}
-						heatmapHour={heatmapHour}
-					/>
-
-					<div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] p-2">
-						<div className="mx-auto w-full max-w-3xl">
-							<HeatmapPanel
-								heatmap={heatmap}
-								isLoading={heatmapQuery.isFetching}
-								errorMessage={heatmapQuery.error?.message ?? null}
-								hour={heatmapHour}
-								onHourChange={handleHourChange}
-								isPlaying={isPlaying}
-								onTogglePlay={handleTogglePlay}
-							/>
-						</div>
-					</div>
-				</div>
+				<WeatherMapPanel
+					routes={plan?.routes ?? []}
+					selectedRouteId={selectedRoute?.id ?? null}
+					onSelectRoute={handleSelectRoute}
+					heatmap={heatmap}
+					heatmapHour={heatmapHour}
+					heatmapLoading={heatmapQuery.isFetching}
+					heatmapError={heatmapQuery.error?.message ?? null}
+					onHourChange={handleHourChange}
+					isPlaying={isPlaying}
+					onTogglePlay={handleTogglePlay}
+				/>
 
 				<div className="h-72 shrink-0 border-t lg:h-auto lg:min-h-0">
 					<CheckpointTable route={selectedRoute} />

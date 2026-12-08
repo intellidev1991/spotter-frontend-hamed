@@ -1,6 +1,5 @@
 "use client";
 
-import { ScrollArea } from "@spotter-frontend-hamed/ui/components/scroll-area";
 import {
 	Table,
 	TableBody,
@@ -9,15 +8,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@spotter-frontend-hamed/ui/components/table";
-
+import RiskBadge from "@/components/feedback/risk-badge";
 import type { RouteOption } from "@/lib/api/types";
 import {
 	formatLocalDateTime,
 	formatMeasurement,
 	weatherCodeLabel,
 } from "@/lib/format";
-
-import RiskBadge from "./risk-badge";
 
 const MAX_ROWS = 200;
 
@@ -50,18 +47,23 @@ export default function CheckpointTable({ route }: CheckpointTableProps) {
 				</span>
 			</div>
 
-			<ScrollArea className="min-h-0 flex-1">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead className="w-14">Mile</TableHead>
-							<TableHead className="w-32">ETA</TableHead>
-							<TableHead className="w-20">Wind</TableHead>
-							<TableHead className="w-24">Wind risk</TableHead>
-							<TableHead className="w-24">Rain</TableHead>
-							<TableHead className="w-24">Snow</TableHead>
-							<TableHead className="w-24">Risk</TableHead>
-							<TableHead>Conditions</TableHead>
+			{/*
+			 * The table container is the scroll container so the sticky header
+			 * (position: sticky) has a real vertical scroller to stick to. Using
+			 * the ScrollArea wrapper here would leave the header scrolling away.
+			 */}
+			<div className="min-h-0 flex-1">
+				<Table containerClassName="h-full w-full overflow-auto overscroll-contain">
+					<TableHeader className="bg-background sticky top-0 z-10">
+						<TableRow className="hover:bg-transparent">
+							<TableHead className="bg-background w-14">Mile</TableHead>
+							<TableHead className="bg-background w-32">ETA</TableHead>
+							<TableHead className="bg-background w-20">Wind</TableHead>
+							<TableHead className="bg-background w-24">Wind risk</TableHead>
+							<TableHead className="bg-background w-24">Rain</TableHead>
+							<TableHead className="bg-background w-24">Snow</TableHead>
+							<TableHead className="bg-background w-24">Risk</TableHead>
+							<TableHead className="bg-background">Conditions</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -95,7 +97,7 @@ export default function CheckpointTable({ route }: CheckpointTableProps) {
 						))}
 					</TableBody>
 				</Table>
-			</ScrollArea>
+			</div>
 		</div>
 	);
 }

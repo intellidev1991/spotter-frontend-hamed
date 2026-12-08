@@ -3,8 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 
 import "leaflet/dist/leaflet.css";
 import "../index.css";
-import Header from "@/components/header";
-import Providers from "@/components/providers";
+import Header from "@/components/layout/header";
+import Providers from "@/components/providers/providers";
 
 const geistSans = Geist({
 	variable: "--font-geist-sans",

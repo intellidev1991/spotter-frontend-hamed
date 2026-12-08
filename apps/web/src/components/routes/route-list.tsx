@@ -2,7 +2,7 @@
 
 import { cn } from "@spotter-frontend-hamed/ui/lib/utils";
 import { CheckCircle2 } from "lucide-react";
-
+import RiskBadge from "@/components/feedback/risk-badge";
 import type { RouteOption, RouteSummary } from "@/lib/api/types";
 import {
 	formatDuration,
@@ -11,8 +11,6 @@ import {
 	formatMiles,
 } from "@/lib/format";
 import { RISK_BAR_ORDER, RISK_COLORS, RISK_LABELS } from "@/lib/risk";
-
-import RiskBadge from "./risk-badge";
 
 interface RouteListProps {
 	routes: RouteOption[];
@@ -91,14 +89,19 @@ export default function RouteList({
 						<div className="flex items-center justify-between gap-2">
 							<span className="flex items-center gap-1.5 text-sm font-medium">
 								{route.label}
-								{route.recommended ? (
+								{isSelected ? (
 									<CheckCircle2
 										className="size-3.5 text-emerald-600"
-										aria-label="Recommended"
+										aria-label="Selected route"
 									/>
 								) : null}
 							</span>
 							<div className="flex flex-wrap items-center justify-end gap-1">
+								{route.recommended ? (
+									<span className="border px-1 text-[10px] text-emerald-600 uppercase">
+										Recommended
+									</span>
+								) : null}
 								{route.tags.map((tag) => (
 									<span
 										key={tag}
@@ -134,8 +137,8 @@ export default function RouteList({
 						<RiskBar summary={route.summary} />
 
 						<div className="flex flex-wrap items-center gap-1.5 text-xs">
+							<span className="text-muted-foreground">worst risk:</span>
 							<RiskBadge level={route.summary.worst_risk} />
-							<span className="text-muted-foreground">worst risk</span>
 							{route.summary.escalated_checkpoints > 0 ? (
 								<span className="bg-red-900/25 px-1.5 py-0.5 text-[10px] font-medium text-red-800 dark:text-red-200">
 									load rule ×{route.summary.escalated_checkpoints}

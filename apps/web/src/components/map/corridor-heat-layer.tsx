@@ -7,6 +7,8 @@ import { useMap } from "react-leaflet";
 import type { HeatmapResponse } from "@/lib/api/types";
 import { RISK_COLORS, riskLevelFromScore } from "@/lib/risk";
 
+import { HEAT_CELL_MILES_FACTOR } from "./map-config";
+
 const METERS_PER_MILE = 1609.34;
 const EARTH_CIRCUMFERENCE_METERS = 40_075_016.686;
 
@@ -95,7 +97,10 @@ export default function CorridorHeatLayer({
 				return;
 			}
 
-			const cellMiles = Math.max(heatmap.step_miles * 0.75, 10);
+			const cellMiles = Math.max(
+				heatmap.step_miles * HEAT_CELL_MILES_FACTOR,
+				10,
+			);
 			for (const cell of heatmap.cells) {
 				const score = cell.risk[hour] ?? 0;
 				if (score <= 0) {

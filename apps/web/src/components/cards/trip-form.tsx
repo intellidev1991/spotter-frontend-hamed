@@ -16,8 +16,14 @@ import {
 	SelectTrigger,
 } from "@spotter-frontend-hamed/ui/components/select";
 import { Loader2, Route } from "lucide-react";
-
+import DeparturePicker from "@/components/inputs/departure-picker";
+import LocationInput from "@/components/inputs/location-input";
 import type { SampleInterval } from "@/lib/api/types";
+import {
+	SAMPLE_INTERVAL_OPTIONS,
+	sampleIntervalLabel,
+	TRIP_LOAD_PRESETS_LBS,
+} from "@/lib/constants";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
 	setDeparture,
@@ -26,11 +32,6 @@ import {
 	setOrigin,
 	setSampleInterval,
 } from "@/lib/store/trip-slice";
-
-import DeparturePicker from "./departure-picker";
-import LocationInput from "./location-input";
-
-const LOAD_PRESETS = [10_000, 30_000, 40_000, 55_000];
 
 interface TripFormProps {
 	onPlan: () => void;
@@ -91,7 +92,7 @@ export default function TripForm({ onPlan, isPlanning }: TripFormProps) {
 
 				<div className="flex flex-wrap items-center gap-1">
 					<span className="text-muted-foreground text-xs">Presets</span>
-					{LOAD_PRESETS.map((preset) => (
+					{TRIP_LOAD_PRESETS_LBS.map((preset) => (
 						<Button
 							key={preset}
 							type="button"
@@ -116,13 +117,15 @@ export default function TripForm({ onPlan, isPlanning }: TripFormProps) {
 					>
 						<SelectTrigger className="w-full">
 							<span className="flex-1 text-left">
-								Every {sampleInterval} miles
+								{sampleIntervalLabel(sampleInterval)}
 							</span>
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="10">Every 10 miles</SelectItem>
-							<SelectItem value="25">Every 25 miles</SelectItem>
-							<SelectItem value="50">Every 50 miles</SelectItem>
+							{SAMPLE_INTERVAL_OPTIONS.map((option) => (
+								<SelectItem key={option.value} value={String(option.value)}>
+									{option.label}
+								</SelectItem>
+							))}
 						</SelectContent>
 					</Select>
 				</div>

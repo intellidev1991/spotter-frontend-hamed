@@ -1,5 +1,11 @@
 # Spotter — Weather-Aware Truck Routing (Next.js frontend)
 
+Online `Frontend` demo 'Weather-Aware Truck Routing' app hosted at Vercel:
+
+[https://spotter-frontend-hamed-git-main-hamed-8567.vercel.app/](https://spotter-frontend-hamed-git-main-hamed-8567.vercel.app/)
+
+---
+
 React/Next.js dashboard for the Django routing API in `spotter-server-hamed`.
 Enter a trip, get **three route options**, see the weather at every checkpoint,
 the recommended route with its reasoning, and a **0–48 hour corridor weather
@@ -26,7 +32,8 @@ heatmap** on an interactive map.
 - Map with all routes, checkpoint markers coloured by risk, and tooltips showing
   ETA, wind, rain, snow and hazard notes
 - Corridor heatmap with a 0–48 hour forecast slider plus play/pause animation
-- Checkpoint table (mile, ETA, wind, rain, snow, risk, conditions)
+- Checkpoint table (mile, ETA, wind, wind risk, rain, snow, risk, conditions)
+  with a **sticky header** and both vertical and horizontal scrolling
 - Scrollable trip sidebar with a slim custom scroll indicator (macOS hides
   overlay scrollbars) and page-level scrolling on small screens
 - Light/dark theme, responsive layout, toast notifications, skeleton loaders
@@ -67,22 +74,47 @@ NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 The variable is declared in `apps/web/.env.schema` (Varlock) with the deployed
 API as its default, so production builds work without an extra env file. Set
 `NEXT_PUBLIC_API_BASE_URL` in the Vercel project to override it, and make sure
+the backend's `FRONTEND_ALLOWED_ORIGINS` includes the deployed frontend origin.
 
 ## Architecture
 
+Components are grouped by responsibility, and shared logic lives in `lib/`:
+
 ```
-app/page.tsx                  dashboard shell – wires state, queries and layout
-├── components/trip-form      origin/destination autocomplete, time, load, interval
-├── components/route-list     3 options + risk-mile bar + tags
-├── components/recommendation-card
-├── components/map/route-map  Leaflet map (dynamic import, ssr:false)
-│   └── corridor-heat-layer   single <canvas> heat overlay (rAF redraws)
-├── components/heatmap-panel  0–48 h slider, playback, legend
-└── components/checkpoint-table
-lib/api/{types,client,queries}  typed fetch layer + React Query hooks
-lib/store/{trip,ui}-slice       Redux Toolkit state
-lib/risk.ts, lib/format.ts      shared colours/labels and formatters
+app/
+├── layout.tsx                    app shell, Leaflet CSS, providers
+└── page.tsx                      dashboard controller (state + composition)
+
+components/
+├── providers/                    Redux, React Query and theme providers
+├── layout/                       header, theme toggle
+├── dashboard/                    composition layer for this page
+│   ├── trip-sidebar              scrollable column (form + plan sections)
+│   ├── weather-map-panel         dynamic Leaflet map + heatmap control
+│   ├── plan-summary              request recap line
+│   ├── plan-empty-state          “No plan yet” placeholder
+│   ├── plan-loading-state        skeleton placeholders
+│   └── attribution-note          OSM / Open-Meteo credit line
+├── cards/                        trip-form, recommendation-card, load-rules-card
+├── inputs/                       location-input (autocomplete), departure-picker
+├── routes/                       route-list, checkpoint-table
+├── map/                          route-map, corridor-heat-layer, heatmap-panel,
+│                                 map-config (tiles/attribution/centre)
+└── feedback/                     risk-badge, scroll-indicator
+
+lib/
+├── api/                          types, fetch client, React Query hooks
+├── store/                        Redux Toolkit slices + typed hooks
+├── calendar.ts                   pure date helpers for the departure picker
+├── constants.ts                  load presets + sampling interval options
+├── demo-trip.ts                  prefilled demo origin/destination
+├── format.ts                     formatting helpers
+└── risk.ts                       risk colours, labels, ordering
 ```
+
+`page.tsx` only owns the Redux/React Query wiring and renders
+`TripSidebar` + `WeatherMapPanel` + `CheckpointTable`; all static copy, options
+and presentational markup live in the components above.
 
 **State split**
 
@@ -150,13 +182,16 @@ to the backend's `FRONTEND_ALLOWED_ORIGINS`.
 
 ## Evaluation mapping
 
-| Requirement                                           | Where to look                                                            |
-| ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| Three routes, checkpoints, risk levels, ETAs on a map | `components/map/route-map.tsx`, `components/route-list.tsx`              |
-| Recommendation surfaced with reasoning                | `components/recommendation-card.tsx`                                     |
-| 0–48 h corridor heatmap slider                        | `components/heatmap-panel.tsx`, `components/map/corridor-heat-layer.tsx` |
-| Redux Toolkit + React Query as required               | `lib/store/*`, `lib/api/queries.ts`                                      |
-| shadcn/ui + TypeScript                                | `packages/ui` primitives, strict TS everywhere                           |
+| Requirement                                           | Where to look                                                                    |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Three routes, checkpoints, risk levels, ETAs on a map | `components/map/route-map.tsx`, `components/routes/route-list.tsx`               |
+| Recommendation surfaced with reasoning                | `components/cards/recommendation-card.tsx`                                       |
+| Load rules applied and visible                        | `components/cards/load-rules-card.tsx`, `components/routes/checkpoint-table.tsx` |
+| 0–48 h corridor heatmap slider                        | `components/map/heatmap-panel.tsx`, `components/map/corridor-heat-layer.tsx`     |
+| Inputs (autocomplete + date picker)                   | `components/inputs/location-input.tsx`, `components/inputs/departure-picker.tsx` |
+| Redux Toolkit + React Query as required               | `lib/store/*`, `lib/api/queries.ts`                                              |
+| Component organization                                | `components/{providers,layout,dashboard,cards,inputs,routes,map,feedback}`       |
+| shadcn/ui + TypeScript                                | `packages/ui` primitives, strict TS everywhere                                   |
 
 ## Known limitations
 

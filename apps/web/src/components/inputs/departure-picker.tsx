@@ -17,55 +17,17 @@ import { cn } from "@spotter-frontend-hamed/ui/lib/utils";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import {
+	CALENDAR_HOURS,
+	CALENDAR_MINUTES,
+	CALENDAR_WEEKDAYS,
+	isSameDay,
+	monthGrid,
+	nearestQuarterHour,
+	parseDepartureValue,
+	startOfDay,
+} from "@/lib/calendar";
 import { formatDepartureLabel, toDateTimeLocalValue } from "@/lib/format";
-
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const HOURS = Array.from({ length: 24 }, (_, index) => index);
-const MINUTE_OPTIONS = [0, 15, 30, 45];
-
-function startOfDay(date: Date): Date {
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function parseValue(value: string): Date {
-	const parsed = new Date(value);
-	if (!Number.isNaN(parsed.getTime())) {
-		return parsed;
-	}
-	const fallback = new Date();
-	fallback.setMinutes(0, 0, 0);
-	fallback.setHours(fallback.getHours() + 1);
-	return fallback;
-}
-
-function nearestQuarterHour(minutes: number): number {
-	const rounded = Math.round(minutes / 15) * 15;
-	return rounded >= 60 ? 45 : rounded;
-}
-
-/** Six/seven week grid of days for the visible month (null = empty cell). */
-function monthGrid(month: Date): (Date | null)[] {
-	const year = month.getFullYear();
-	const monthIndex = month.getMonth();
-	const leading = new Date(year, monthIndex, 1).getDay();
-	const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-	const cells: (Date | null)[] = Array.from({ length: leading }, () => null);
-	for (let day = 1; day <= daysInMonth; day += 1) {
-		cells.push(new Date(year, monthIndex, day));
-	}
-	while (cells.length % 7 !== 0) {
-		cells.push(null);
-	}
-	return cells;
-}
-
-function sameDay(a: Date, b: Date): boolean {
-	return (
-		a.getFullYear() === b.getFullYear() &&
-		a.getMonth() === b.getMonth() &&
-		a.getDate() === b.getDate()
-	);
-}
 
 interface DeparturePickerProps {
 	id: string;
@@ -88,7 +50,7 @@ export default function DeparturePicker({
 	onChange,
 }: DeparturePickerProps) {
 	const [open, setOpen] = useState(false);
-	const initial = useMemo(() => parseValue(value), [value]);
+	const initial = useMemo(() => parseDepartureValue(value), [value]);
 	const [draftDate, setDraftDate] = useState<Date>(() => startOfDay(initial));
 	const [hour, setHour] = useState<number>(() => initial.getHours());
 	const [minute, setMinute] = useState<number>(() =>
@@ -106,7 +68,7 @@ export default function DeparturePicker({
 		if (!open) {
 			return;
 		}
-		const current = parseValue(value);
+		const current = parseDepartureValue(value);
 		setDraftDate(startOfDay(current));
 		setHour(current.getHours());
 		setMinute(nearestQuarterHour(current.getMinutes()));
@@ -191,7 +153,7 @@ export default function DeparturePicker({
 					</div>
 
 					<div className="text-muted-foreground grid grid-cols-7 gap-0.5 text-center text-[10px]">
-						{WEEKDAYS.map((weekday) => (
+						{CALENDAR_WEEKDAYS.map((weekday) => (
 							<span key={weekday} className="py-1">
 								{weekday}
 							</span>
@@ -204,8 +166,8 @@ export default function DeparturePicker({
 								// biome-ignore lint/suspicious/noArrayIndexKey: empty calendar slots are positional
 								return <span key={`empty-${index}`} aria-hidden="true" />;
 							}
-							const selected = sameDay(cell, draftDate);
-							const isToday = sameDay(cell, today);
+							const selected = isSameDay(cell, draftDate);
+							const isToday = isSameDay(cell, today);
 							const isPast = cell.getTime() < today.getTime();
 							return (
 								<Button
@@ -254,7 +216,7 @@ export default function DeparturePicker({
 									</span>
 								</SelectTrigger>
 								<SelectContent>
-									{HOURS.map((option) => (
+									{CALENDAR_HOURS.map((option) => (
 										<SelectItem key={option} value={String(option)}>
 											{String(option).padStart(2, "0")}:00
 										</SelectItem>
@@ -284,7 +246,7 @@ export default function DeparturePicker({
 									</span>
 								</SelectTrigger>
 								<SelectContent>
-									{MINUTE_OPTIONS.map((option) => (
+									{CALENDAR_MINUTES.map((option) => (
 										<SelectItem key={option} value={String(option)}>
 											{String(option).padStart(2, "0")}
 										</SelectItem>

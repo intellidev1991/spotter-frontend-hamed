@@ -8,7 +8,7 @@ import { useEffect } from "react";
 
 import type { HeatmapResponse } from "@/lib/api/types";
 import { formatForecastHour } from "@/lib/format";
-import { RISK_COLORS, RISK_LABELS } from "@/lib/risk";
+import { RISK_BAR_ORDER, RISK_COLORS, RISK_LABELS } from "@/lib/risk";
 
 interface HeatmapPanelProps {
 	heatmap: HeatmapResponse | null;
@@ -95,20 +95,18 @@ export default function HeatmapPanel({
 
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex flex-wrap items-center gap-2">
-						{(["low", "moderate", "high", "severe", "no_travel"] as const).map(
-							(level) => (
+						{RISK_BAR_ORDER.map((level) => (
+							<span
+								key={level}
+								className="text-muted-foreground flex items-center gap-1 text-[10px]"
+							>
 								<span
-									key={level}
-									className="text-muted-foreground flex items-center gap-1 text-[10px]"
-								>
-									<span
-										className="size-2 rounded-full"
-										style={{ backgroundColor: RISK_COLORS[level] }}
-									/>
-									{RISK_LABELS[level]}
-								</span>
-							),
-						)}
+									className="size-2 rounded-full"
+									style={{ backgroundColor: RISK_COLORS[level] }}
+								/>
+								{RISK_LABELS[level]}
+							</span>
+						))}
 					</div>
 					<span className="text-muted-foreground text-[10px]">
 						Forecast offset from departure · 0–48 h

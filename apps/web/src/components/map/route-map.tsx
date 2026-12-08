@@ -21,13 +21,12 @@ import {
 import { RISK_COLORS, RISK_LABELS } from "@/lib/risk";
 
 import CorridorHeatLayer from "./corridor-heat-layer";
-
-const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-
-const ATTRIBUTION =
-	'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-
-const DEFAULT_CENTER: [number, number] = [39.5, -98.35];
+import {
+	DEFAULT_MAP_CENTER,
+	DEFAULT_MAP_ZOOM,
+	OSM_ATTRIBUTION,
+	OSM_TILE_URL,
+} from "./map-config";
 
 interface RouteMapProps {
 	routes: RouteOption[];
@@ -90,16 +89,16 @@ export default function RouteMap({
 
 	return (
 		<MapContainer
-			center={DEFAULT_CENTER}
-			zoom={4}
+			center={DEFAULT_MAP_CENTER}
+			zoom={DEFAULT_MAP_ZOOM}
 			preferCanvas
 			scrollWheelZoom
 			className="h-full w-full"
 		>
 			<TileLayer
 				key={isDark ? "osm-dark" : "osm-light"}
-				url={OSM_TILES}
-				attribution={ATTRIBUTION}
+				url={OSM_TILE_URL}
+				attribution={OSM_ATTRIBUTION}
 				maxZoom={19}
 				className={isDark ? "dark-tiles" : undefined}
 			/>
