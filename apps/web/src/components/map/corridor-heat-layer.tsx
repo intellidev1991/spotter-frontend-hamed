@@ -7,7 +7,13 @@ import { useMap } from "react-leaflet";
 import type { HeatmapResponse } from "@/lib/api/types";
 import { RISK_COLORS, riskLevelFromScore } from "@/lib/risk";
 
-import { HEAT_CELL_MILES_FACTOR } from "./map-config";
+import {
+	HEAT_CELL_MAX_RADIUS_PX,
+	HEAT_CELL_MILES_FACTOR,
+	HEAT_CELL_MIN_RADIUS_PX,
+	HEAT_PANE,
+	HEAT_PANE_Z_INDEX,
+} from "./map-config";
 
 const METERS_PER_MILE = 1609.34;
 const EARTH_CIRCUMFERENCE_METERS = 40_075_016.686;
@@ -25,7 +31,10 @@ function cellRadiusPx(
 		(EARTH_CIRCUMFERENCE_METERS * Math.cos((latitude * Math.PI) / 180)) /
 		2 ** (map.getZoom() + 8);
 	const radius = (miles * METERS_PER_MILE) / metersPerPixel;
-	return Math.min(Math.max(radius, 4), 90);
+	return Math.min(
+		Math.max(radius, HEAT_CELL_MIN_RADIUS_PX),
+		HEAT_CELL_MAX_RADIUS_PX,
+	);
 }
 
 interface CorridorHeatLayerProps {
@@ -36,9 +45,11 @@ interface CorridorHeatLayerProps {
 /**
  * Canvas overlay that paints one radial gradient per corridor cell.
  *
- * A single `<canvas>` is appended to the map container and redrawn once per
- * forecast hour (and on pan/zoom), so moving the slider never re-renders React
- * markers and stays smooth with hundreds of cells.
+ * The canvas lives in a custom Leaflet pane stacked above the tiles (200) and
+ * below the route overlay (400). Drawing it onto the map container instead
+ * would put it *below* `.leaflet-map-pane` (z-index 400) and hide the whole
+ * heat layer behind the tiles. It is redrawn once per forecast hour (and on
+ * pan/zoom), so moving the slider never re-renders React markers.
  */
 export default function CorridorHeatLayer({
 	heatmap,
@@ -48,13 +59,17 @@ export default function CorridorHeatLayer({
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
 	useEffect(() => {
+		const pane = map.getPane(HEAT_PANE) ?? map.createPane(HEAT_PANE);
+		pane.style.zIndex = String(HEAT_PANE_Z_INDEX);
+		pane.style.pointerEvents = "none";
+
 		const canvas = document.createElement("canvas");
 		canvas.setAttribute("aria-hidden", "true");
 		canvas.style.position = "absolute";
-		canvas.style.inset = "0";
+		canvas.style.left = "0";
+		canvas.style.top = "0";
 		canvas.style.pointerEvents = "none";
-		canvas.style.zIndex = "350";
-		map.getContainer().appendChild(canvas);
+		pane.appendChild(canvas);
 		canvasRef.current = canvas;
 
 		return () => {
@@ -93,6 +108,13 @@ export default function CorridorHeatLayer({
 
 			context.setTransform(ratio, 0, 0, ratio, 0, 0);
 			context.clearRect(0, 0, size.x, size.y);
+
+			// The canvas lives inside a Leaflet pane, which the map translates
+			// while panning; keep it pinned to the visible viewport and draw in
+			// layer coordinates so the blobs stay glued to the ground.
+			const topLeft = map.containerPointToLayerPoint([0, 0]);
+			canvas.style.transform = `translate3d(${topLeft.x}px, ${topLeft.y}px, 0)`;
+
 			if (!heatmap) {
 				return;
 			}
@@ -107,7 +129,11 @@ export default function CorridorHeatLayer({
 					continue;
 				}
 				const level = riskLevelFromScore(score);
-				const point = map.latLngToContainerPoint([cell.lat, cell.lon]);
+				const layerPoint = map.latLngToLayerPoint([cell.lat, cell.lon]);
+				const point = {
+					x: layerPoint.x - topLeft.x,
+					y: layerPoint.y - topLeft.y,
+				};
 				const radius = cellRadiusPx(map, cell.lat, cellMiles);
 				if (
 					point.x + radius < 0 ||
@@ -126,8 +152,8 @@ export default function CorridorHeatLayer({
 					point.y,
 					radius,
 				);
-				gradient.addColorStop(0, `${color}cc`);
-				gradient.addColorStop(0.55, `${color}66`);
+				gradient.addColorStop(0, `${color}b3`);
+				gradient.addColorStop(0.55, `${color}55`);
 				gradient.addColorStop(1, `${color}00`);
 				context.fillStyle = gradient;
 				context.beginPath();

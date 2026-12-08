@@ -31,7 +31,9 @@ heatmap** on an interactive map.
   seen on that route
 - Map with all routes, checkpoint markers coloured by risk, and tooltips showing
   ETA, wind, rain, snow and hazard notes
-- Corridor heatmap with a 0–48 hour forecast slider plus play/pause animation
+- Corridor heatmap with a 0–48 hour forecast slider plus play/pause animation, a
+  per-hour risk timeline strip and the risk mix (cell counts per level) of the
+  selected hour
 - Checkpoint table (mile, ETA, wind, wind risk, rain, snow, risk, conditions)
   with a **sticky header** and both vertical and horizontal scrolling
 - Scrollable trip sidebar with a slim custom scroll indicator (macOS hides
@@ -148,12 +150,19 @@ TripForm ──dispatch──▶ Redux (trip) ──PlanInput──▶ POST /api
 - Routes render as Leaflet polylines with `preferCanvas`, checkpoints as
   `CircleMarker`s (only for the selected route), so a 45-checkpoint plan stays
   light.
-- The heatmap is a **single canvas** appended to the map container: one radial
-  gradient per corridor cell, redrawn once per forecast hour and on
-  pan/zoom/resize (throttled with `requestAnimationFrame`). Moving the slider
-  never re-renders React markers, which keeps interactions smooth.
+- The heatmap is a **single canvas** inside a custom Leaflet pane at z-index 350
+  (above the tiles, below the route/markers): one radial gradient per corridor
+  cell, redrawn once per forecast hour and on pan/zoom/resize (throttled with
+  `requestAnimationFrame`). Moving the slider never re-renders React markers,
+  which keeps interactions smooth. Appending the canvas to the map _container_
+  instead would put it behind `.leaflet-map-pane` (z-index 400) and make the
+  layer invisible.
 - Heatmap risk arrays are fetched once for all 49 hours, so the slider is pure
   client-side indexing (no network round-trips while scrubbing).
+- The heatmap panel always shows the selected hour (`+12h` badge + local
+  timestamp), the corridor peak hour and the number of cells per risk level, so
+  a scrub visibly changes something even when the whole corridor shares one
+  level.
 - The checkpoint table renders at most 200 rows (with a counter) to keep long
   10-mile-sampling plans responsive.
 

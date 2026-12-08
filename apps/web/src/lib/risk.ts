@@ -9,6 +9,16 @@ export const RISK_LEVELS: readonly RiskLevel[] = [
 	"no_travel",
 ];
 
+/** Numeric severity of each level (matches the backend score). */
+export const RISK_SCORES: Record<RiskLevel, number> = {
+	none: 0,
+	low: 1,
+	moderate: 2,
+	high: 3,
+	severe: 4,
+	no_travel: 5,
+};
+
 export const RISK_LABELS: Record<RiskLevel, string> = {
 	none: "No data",
 	low: "Low",
