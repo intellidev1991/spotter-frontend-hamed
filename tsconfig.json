@@ -1,0 +1,3 @@
+{
+  "extends": "@spotter-frontend-hamed/config/tsconfig.base.json"
+}

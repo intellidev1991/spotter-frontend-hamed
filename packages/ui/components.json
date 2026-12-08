@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-lyra",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@spotter-frontend-hamed/ui/components",
+    "utils": "@spotter-frontend-hamed/ui/lib/utils",
+    "hooks": "@spotter-frontend-hamed/ui/hooks",
+    "lib": "@spotter-frontend-hamed/ui/lib",
+    "ui": "@spotter-frontend-hamed/ui/components"
+  },
+  "menuColor": "default",
+  "menuAccent": "subtle",
+  "registries": {}
+}
