@@ -29,11 +29,12 @@ heatmap** on an interactive map.
 - Route cards with the mileage breakdown per risk level (`244 mi low · 125 mi
   high`), worst-risk badge, load-rule marker and the maximum wind / rain / snow
   seen on that route
-- Map with all routes, checkpoint markers coloured by risk, and tooltips showing
-  ETA, wind, rain, snow and hazard notes
+- Map with all routes, checkpoint markers coloured by the risk at the selected
+  forecast hour (ETA risk until the heatmap arrives, shown in the tooltip), and
+  tooltips showing ETA, wind, rain, snow and hazard notes
 - Corridor heatmap with a 0–48 hour forecast slider plus play/pause animation, a
-  per-hour risk timeline strip and the risk mix (cell counts per level) of the
-  selected hour
+  per-hour timeline strip (dominant corridor colour, with a peak cap on hotspot
+  hours) and the risk mix (cell counts per level) of the selected hour
 - Checkpoint table (mile, ETA, wind, wind risk, rain, snow, risk, conditions)
   with a **sticky header** and both vertical and horizontal scrolling
 - Scrollable trip sidebar with a slim custom scroll indicator (macOS hides

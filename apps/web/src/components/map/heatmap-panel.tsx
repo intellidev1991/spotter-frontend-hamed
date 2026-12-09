@@ -7,7 +7,7 @@ import { cn } from "@spotter-frontend-hamed/ui/lib/utils";
 import { Layers, Loader2, Pause, Play } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
-import type { HeatmapResponse } from "@/lib/api/types";
+import type { HeatmapResponse, RiskLevel } from "@/lib/api/types";
 import { formatForecastHour } from "@/lib/format";
 import {
 	RISK_COLORS,
@@ -20,37 +20,50 @@ import {
 const PLAYBACK_INTERVAL_MS = 700;
 const ELEVATED_SCORE = RISK_SCORES.moderate;
 
-/** Number of corridor cells per risk level for the selected hour. */
-function countByRisk(
-	heatmap: HeatmapResponse | null,
-	hour: number,
-): Record<string, number> {
-	const counts: Record<string, number> = {};
-	if (!heatmap) {
-		return counts;
-	}
-	for (const cell of heatmap.cells) {
-		const level = riskLevelFromScore(cell.risk[hour] ?? 0);
-		counts[level] = (counts[level] ?? 0) + 1;
-	}
-	return counts;
+interface HourSummary {
+	hour: number;
+	/** Level covering most corridor cells: the colour of the shaded corridor. */
+	dominant: RiskLevel;
+	/** Worst level anywhere on the corridor at this hour. */
+	peak: RiskLevel;
+	counts: Record<string, number>;
 }
 
-/** Worst risk score across the corridor for every forecast hour. */
-function peakByHour(heatmap: HeatmapResponse | null): number[] {
+/**
+ * One summary per forecast hour.
+ *
+ * The timeline used to be coloured by the single worst cell, so a corridor that
+ * was 98% low got a red bar while the map stayed green. Bars now use the
+ * dominant level (same colour as the shaded corridor) and only carry a thin
+ * peak cap when a hotspot exists, so bar and map tell the same story.
+ */
+function summarizeHours(heatmap: HeatmapResponse | null): HourSummary[] {
 	if (!heatmap) {
 		return [];
 	}
-	return Array.from({ length: heatmap.hours }, (_, index) => {
-		let peak = 0;
+	const summaries: HourSummary[] = [];
+	for (let hourIndex = 0; hourIndex < heatmap.hours; hourIndex += 1) {
+		const counts: Record<string, number> = {};
 		for (const cell of heatmap.cells) {
-			const score = cell.risk[index] ?? 0;
-			if (score > peak) {
-				peak = score;
+			const level = riskLevelFromScore(cell.risk[hourIndex] ?? 0);
+			counts[level] = (counts[level] ?? 0) + 1;
+		}
+		let dominant: RiskLevel = "none";
+		let dominantCount = -1;
+		let peak: RiskLevel = "none";
+		for (const level of RISK_LEVELS) {
+			const count = counts[level] ?? 0;
+			if (count > dominantCount) {
+				dominantCount = count;
+				dominant = level;
+			}
+			if (count > 0) {
+				peak = level;
 			}
 		}
-		return peak;
-	});
+		summaries.push({ hour: hourIndex, dominant, peak, counts });
+	}
+	return summaries;
 }
 
 interface HeatmapPanelProps {
@@ -65,9 +78,7 @@ interface HeatmapPanelProps {
 
 /**
  * Corridor heatmap controls: 0-48 h slider, playback, a per-hour risk timeline
- * and the risk mix of the selected hour. The extra feedback is deliberate:
- * with an all-low forecast two frames look identical on the map, so the counts
- * and timeline make it obvious that scrubbing is working.
+ * and the risk mix of the selected hour.
  */
 export default function HeatmapPanel({
 	heatmap,
@@ -84,30 +95,38 @@ export default function HeatmapPanel({
 		? formatForecastHour(heatmap.start, clampedHour)
 		: null;
 
-	const riskCounts = useMemo(
-		() => countByRisk(heatmap, clampedHour),
-		[heatmap, clampedHour],
-	);
-	const hourlyPeak = useMemo(() => peakByHour(heatmap), [heatmap]);
-	const hourlyBars = useMemo(
-		() => hourlyPeak.map((score, hourIndex) => ({ hour: hourIndex, score })),
-		[hourlyPeak],
-	);
+	const hourSummaries = useMemo(() => summarizeHours(heatmap), [heatmap]);
+	const selected = hourSummaries[clampedHour];
+	const riskCounts = selected?.counts ?? {};
+	const dominant = selected?.dominant ?? "none";
+	const dominantCount = selected ? (selected.counts[dominant] ?? 0) : 0;
+	const totalCells = heatmap?.cells.length ?? 0;
+
 	const peakScore = useMemo(
-		() => hourlyPeak.reduce((max, score) => Math.max(max, score), 0),
-		[hourlyPeak],
+		() =>
+			hourSummaries.reduce(
+				(max, summary) => Math.max(max, RISK_SCORES[summary.peak]),
+				0,
+			),
+		[hourSummaries],
 	);
 	const peakHour = useMemo(
-		() => hourlyPeak.indexOf(peakScore),
-		[hourlyPeak, peakScore],
+		() =>
+			hourSummaries.findIndex(
+				(summary) => RISK_SCORES[summary.peak] === peakScore,
+			),
+		[hourSummaries, peakScore],
 	);
+	const peakLevel = riskLevelFromScore(peakScore);
+	const peakCount =
+		peakHour >= 0 ? (hourSummaries[peakHour]?.counts[peakLevel] ?? 0) : 0;
 	const peakNote = !heatmap
 		? "Loading corridor…"
 		: peakScore <= 0
 			? "No corridor weather data for this window"
 			: peakScore < ELEVATED_SCORE
 				? "All hours low risk"
-				: `Peak ${RISK_LABELS[riskLevelFromScore(peakScore)]} at +${peakHour}h`;
+				: `Worst ${RISK_LABELS[peakLevel]} at +${peakHour}h · ${peakCount} cell${peakCount === 1 ? "" : "s"}`;
 
 	useEffect(() => {
 		if (!isPlaying) {
@@ -168,39 +187,46 @@ export default function HeatmapPanel({
 					}}
 				/>
 
-				{hourlyPeak.length > 0 ? (
+				{hourSummaries.length > 0 ? (
 					<div className="space-y-1">
-						<div className="flex items-end gap-px">
-							{hourlyBars.map(({ hour: hourIndex, score }) => {
-								const level = riskLevelFromScore(score);
-								const active = hourIndex === clampedHour;
+						<div className="flex items-stretch gap-px">
+							{hourSummaries.map((summary) => {
+								const active = summary.hour === clampedHour;
+								const hasHotspot = summary.peak !== summary.dominant;
 								return (
 									<button
-										key={`hour-${hourIndex}`}
+										key={`hour-${summary.hour}`}
 										type="button"
-										onClick={() => onHourChange(hourIndex)}
-										aria-label={`Forecast +${hourIndex} hours`}
+										onClick={() => onHourChange(summary.hour)}
 										aria-pressed={active}
-										title={`+${hourIndex}h · ${RISK_LABELS[level]}`}
+										aria-label={`Forecast +${summary.hour} hours: mostly ${RISK_LABELS[summary.dominant]}, worst ${RISK_LABELS[summary.peak]}`}
+										title={`+${summary.hour}h · mostly ${RISK_LABELS[summary.dominant]} · worst ${RISK_LABELS[summary.peak]} (${summary.counts[summary.peak] ?? 0})`}
 										className={cn(
-											"h-4 flex-1 border-b-2 transition-opacity",
-											score <= 0 && "bg-muted",
+											"relative h-4 flex-1 overflow-hidden transition-opacity",
 											active ? "opacity-100" : "opacity-60 hover:opacity-100",
 										)}
 										style={{
-											backgroundColor:
-												score > 0 ? RISK_COLORS[level] : undefined,
-											borderBottomColor: active
-												? "var(--foreground)"
-												: "transparent",
+											backgroundColor: RISK_COLORS[summary.dominant],
 										}}
-									/>
+									>
+										{hasHotspot ? (
+											<span
+												className="absolute inset-x-0 top-0 h-[3px]"
+												style={{
+													backgroundColor: RISK_COLORS[summary.peak],
+												}}
+											/>
+										) : null}
+										{active ? (
+											<span className="bg-foreground absolute inset-x-0 bottom-0 h-[2px]" />
+										) : null}
+									</button>
 								);
 							})}
 						</div>
-						<div className="text-muted-foreground flex justify-between text-[10px]">
+						<div className="text-muted-foreground flex justify-between gap-2 text-[10px]">
 							<span>+0 h</span>
-							<span>{peakNote}</span>
+							<span className="truncate">{peakNote}</span>
 							<span>+{maxHour} h</span>
 						</div>
 					</div>
@@ -209,7 +235,13 @@ export default function HeatmapPanel({
 				<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 					{RISK_LEVELS.filter((level) => (riskCounts[level] ?? 0) > 0).map(
 						(level) => (
-							<span key={level} className="flex items-center gap-1 text-[10px]">
+							<span
+								key={level}
+								className={cn(
+									"flex items-center gap-1 text-[10px]",
+									level === dominant && "font-medium",
+								)}
+							>
 								<span
 									className="size-2 rounded-full"
 									style={{ backgroundColor: RISK_COLORS[level] }}
@@ -217,15 +249,14 @@ export default function HeatmapPanel({
 								<span className="text-muted-foreground">
 									{RISK_LABELS[level]}
 								</span>
-								<span className="font-medium tabular-nums">
-									{riskCounts[level]}
-								</span>
+								<span className="tabular-nums">{riskCounts[level]}</span>
 							</span>
 						),
 					)}
 					{heatmap ? (
 						<span className="text-muted-foreground ml-auto text-[10px]">
-							corridor cells at this hour · 0–48 h forecast
+							mostly {RISK_LABELS[dominant]} · {dominantCount}/{totalCells}{" "}
+							cells · 0–48 h
 						</span>
 					) : null}
 				</div>

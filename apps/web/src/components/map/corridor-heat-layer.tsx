@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { useMap } from "react-leaflet";
 
 import type { HeatmapResponse } from "@/lib/api/types";
-import { RISK_COLORS, riskLevelFromScore } from "@/lib/risk";
+import { RISK_COLORS, RISK_SCORES, riskLevelFromScore } from "@/lib/risk";
 
 import {
 	HEAT_CELL_MAX_RADIUS_PX,
@@ -123,18 +123,26 @@ export default function CorridorHeatLayer({
 				heatmap.step_miles * HEAT_CELL_MILES_FACTOR,
 				10,
 			);
-			for (const cell of heatmap.cells) {
-				const score = cell.risk[hour] ?? 0;
-				if (score <= 0) {
-					continue;
-				}
+			// Draw low risks first: with `source-over` a green blob painted after
+			// a red one would hide the red hotspot entirely, which made the map
+			// look uniformly green while the legend reported severe cells.
+			const ordered = heatmap.cells
+				.map((cell) => ({ cell, score: cell.risk[hour] ?? 0 }))
+				.filter((entry) => entry.score > 0)
+				.sort((a, b) => a.score - b.score);
+
+			for (const { cell, score } of ordered) {
 				const level = riskLevelFromScore(score);
+				const elevated = score >= RISK_SCORES.high;
 				const layerPoint = map.latLngToLayerPoint([cell.lat, cell.lon]);
 				const point = {
 					x: layerPoint.x - topLeft.x,
 					y: layerPoint.y - topLeft.y,
 				};
-				const radius = cellRadiusPx(map, cell.lat, cellMiles);
+				const baseRadius = cellRadiusPx(map, cell.lat, cellMiles);
+				// Hotspots get a wider, more opaque halo so a single severe cell
+				// still reads as a red spot on a mostly-green corridor.
+				const radius = elevated ? baseRadius * 1.4 : baseRadius;
 				if (
 					point.x + radius < 0 ||
 					point.y + radius < 0 ||
@@ -152,8 +160,8 @@ export default function CorridorHeatLayer({
 					point.y,
 					radius,
 				);
-				gradient.addColorStop(0, `${color}b3`);
-				gradient.addColorStop(0.55, `${color}55`);
+				gradient.addColorStop(0, `${color}${elevated ? "e6" : "b3"}`);
+				gradient.addColorStop(0.55, `${color}${elevated ? "80" : "55"}`);
 				gradient.addColorStop(1, `${color}00`);
 				context.fillStyle = gradient;
 				context.beginPath();
